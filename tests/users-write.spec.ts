@@ -1,22 +1,17 @@
-import { test, expect } from '@playwright/test';
-import { getAuthHeaders } from './helpers/auth';
-import { cleanupUser } from './helpers/cleanup';
+import { expect } from '@playwright/test';
+import { assertEmptyDeleteBody, scenario } from './helpers/lifecycle';
 
-test('API-USERS-009 - should create authenticated user', async ({ request }, testInfo) => {
-  
+scenario('API-USERS-009', 'should create authenticated user', async api => {
   const userData = {
     name: 'Authenticated API User',
-    email: `authenticated-${Date.now()}@example.com`,
+    email: api.email('authenticated'),
     gender: 'female',
     status: 'active',
   };
 
-  const createResponse = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const createResponse = await api.create(userData);
 
-  expect(createResponse.status()).toBe(201);
+  api.assertCreateStatus(createResponse);
 
   const createdUser = await createResponse.json();
   expect(createdUser).toHaveProperty('id');
@@ -24,61 +19,35 @@ test('API-USERS-009 - should create authenticated user', async ({ request }, tes
 
   const userId = createdUser.id;
 
-  let primaryFailure: unknown;
+  expect(createdUser.name).toBe(userData.name);
+  expect(createdUser.email).toBe(userData.email);
+  expect(createdUser.gender).toBe(userData.gender);
+  expect(createdUser.status).toBe(userData.status);
 
-  try {
-    expect(createdUser.name).toBe(userData.name);
-    expect(createdUser.email).toBe(userData.email);
-    expect(createdUser.gender).toBe(userData.gender);
-    expect(createdUser.status).toBe(userData.status);
+  const getResponse = await api.get(`users/${userId}`);
 
-    const getResponse = await request.get(`users/${userId}`, {
-      headers: getAuthHeaders(),
-    });
+  expect(getResponse.status()).toBe(200);
 
-    expect(getResponse.status()).toBe(200);
+  const retrievedUser = await getResponse.json();
 
-    const retrievedUser = await getResponse.json();
-
-    expect(retrievedUser.id).toBe(userId);
-    expect(retrievedUser.name).toBe(userData.name);
-    expect(retrievedUser.email).toBe(userData.email);
-    expect(retrievedUser.gender).toBe(userData.gender);
-    expect(retrievedUser.status).toBe(userData.status);
-  } catch (error) {
-    primaryFailure = error;
-    throw error;
-  } finally {
-    const cleanupError = await cleanupUser(request, userId);
-
-    if (cleanupError) {
-      if (primaryFailure) {
-        await testInfo.attach('cleanup-failure', {
-          body: cleanupError.message,
-          contentType: 'text/plain',
-        });
-      } else {
-        throw cleanupError;
-      }
-    }
-  }
+  expect(retrievedUser.id).toBe(userId);
+  expect(retrievedUser.name).toBe(userData.name);
+  expect(retrievedUser.email).toBe(userData.email);
+  expect(retrievedUser.gender).toBe(userData.gender);
+  expect(retrievedUser.status).toBe(userData.status);
 });
 
-test('API-USERS-010 - should partially update authenticated user', async ({ request }, testInfo) => {
- 
+scenario('API-USERS-010', 'should partially update authenticated user', async api => {
   const userData = {
     name: 'PATCH API User',
-    email: `patch-${Date.now()}@example.com`,
+    email: api.email('patch'),
     gender: 'female',
     status: 'active',
   };
 
-  const createResponse = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const createResponse = await api.create(userData);
 
-  expect(createResponse.status()).toBe(201);
+  api.assertCreateStatus(createResponse);
 
   const createdUser = await createResponse.json();
   expect(createdUser).toHaveProperty('id');
@@ -86,74 +55,45 @@ test('API-USERS-010 - should partially update authenticated user', async ({ requ
 
   const userId = createdUser.id;
 
-  let primaryFailure: unknown;
+  const updateData = {
+    name: 'PATCH API User Updated',
+    status: 'inactive',
+  };
 
-  try {
-    const updateData = {
-      name: 'PATCH API User Updated',
-      status: 'inactive',
-    };
+  const patchResponse = await api.update('PATCH', userId, updateData);
 
-    const patchResponse = await request.patch(`users/${userId}`, {
-      headers: getAuthHeaders(),
-      data: updateData,
-    });
+  expect(patchResponse.status()).toBe(200);
 
-    expect(patchResponse.status()).toBe(200);
+  const updatedUser = await patchResponse.json();
 
-    const updatedUser = await patchResponse.json();
+  expect(updatedUser.name).toBe(updateData.name);
+  expect(updatedUser.status).toBe(updateData.status);
+  expect(updatedUser.email).toBe(userData.email);
+  expect(updatedUser.gender).toBe(userData.gender);
 
-    expect(updatedUser.name).toBe(updateData.name);
-    expect(updatedUser.status).toBe(updateData.status);
-    expect(updatedUser.email).toBe(userData.email);
-    expect(updatedUser.gender).toBe(userData.gender);
+  const getResponse = await api.get(`users/${userId}`);
 
-    const getResponse = await request.get(`users/${userId}`, {
-      headers: getAuthHeaders(),
-    });
+  expect(getResponse.status()).toBe(200);
 
-    expect(getResponse.status()).toBe(200);
+  const retrievedUser = await getResponse.json();
 
-    const retrievedUser = await getResponse.json();
-
-    expect(retrievedUser.name).toBe(updateData.name);
-    expect(retrievedUser.status).toBe(updateData.status);
-    expect(retrievedUser.email).toBe(userData.email);
-    expect(retrievedUser.gender).toBe(userData.gender);
-  } catch (error) {
-    primaryFailure = error;
-    throw error;
-  } finally {
-    const cleanupError = await cleanupUser(request, userId);
-
-    if (cleanupError) {
-      if (primaryFailure) {
-        await testInfo.attach('cleanup-failure', {
-          body: cleanupError.message,
-          contentType: 'text/plain',
-        });
-      } else {
-        throw cleanupError;
-      }
-    }
-  }
+  expect(retrievedUser.name).toBe(updateData.name);
+  expect(retrievedUser.status).toBe(updateData.status);
+  expect(retrievedUser.email).toBe(userData.email);
+  expect(retrievedUser.gender).toBe(userData.gender);
 });
 
-test('API-USERS-011 - should fully update authenticated user with PUT', async ({ request }, testInfo) => {
-
+scenario('API-USERS-011', 'should fully update authenticated user with PUT', async api => {
   const userData = {
     name: 'PUT API User',
-    email: `put-${Date.now()}@example.com`,
+    email: api.email('put'),
     gender: 'female',
     status: 'active',
   };
 
-  const createResponse = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const createResponse = await api.create(userData);
 
-  expect(createResponse.status()).toBe(201);
+  api.assertCreateStatus(createResponse);
 
   const createdUser = await createResponse.json();
   expect(createdUser).toHaveProperty('id');
@@ -161,76 +101,47 @@ test('API-USERS-011 - should fully update authenticated user with PUT', async ({
 
   const userId = createdUser.id;
 
-  let primaryFailure: unknown;
+  const updatedUserData = {
+    name: 'PUT API User Updated',
+    email: api.email('put-updated'),
+    gender: 'male',
+    status: 'inactive',
+  };
 
-  try {
-    const updatedUserData = {
-      name: 'PUT API User Updated',
-      email: `put-updated-${Date.now()}@example.com`,
-      gender: 'male',
-      status: 'inactive',
-    };
+  const putResponse = await api.update('PUT', userId, updatedUserData);
 
-    const putResponse = await request.put(`users/${userId}`, {
-      headers: getAuthHeaders(),
-      data: updatedUserData,
-    });
+  expect(putResponse.status()).toBe(200);
 
-    expect(putResponse.status()).toBe(200);
+  const updatedUser = await putResponse.json();
 
-    const updatedUser = await putResponse.json();
+  expect(updatedUser.name).toBe(updatedUserData.name);
+  expect(updatedUser.email).toBe(updatedUserData.email);
+  expect(updatedUser.gender).toBe(updatedUserData.gender);
+  expect(updatedUser.status).toBe(updatedUserData.status);
 
-    expect(updatedUser.name).toBe(updatedUserData.name);
-    expect(updatedUser.email).toBe(updatedUserData.email);
-    expect(updatedUser.gender).toBe(updatedUserData.gender);
-    expect(updatedUser.status).toBe(updatedUserData.status);
+  const getResponse = await api.get(`users/${userId}`);
 
-    const getResponse = await request.get(`users/${userId}`, {
-      headers: getAuthHeaders(),
-    });
+  expect(getResponse.status()).toBe(200);
 
-    expect(getResponse.status()).toBe(200);
+  const retrievedUser = await getResponse.json();
 
-    const retrievedUser = await getResponse.json();
-
-    expect(retrievedUser.name).toBe(updatedUserData.name);
-    expect(retrievedUser.email).toBe(updatedUserData.email);
-    expect(retrievedUser.gender).toBe(updatedUserData.gender);
-    expect(retrievedUser.status).toBe(updatedUserData.status);
-  } catch (error) {
-    primaryFailure = error;
-    throw error;
-  } finally {
-    const cleanupError = await cleanupUser(request, userId);
-
-    if (cleanupError) {
-      if (primaryFailure) {
-        await testInfo.attach('cleanup-failure', {
-          body: cleanupError.message,
-          contentType: 'text/plain',
-        });
-      } else {
-        throw cleanupError;
-      }
-    }
-  }
+  expect(retrievedUser.name).toBe(updatedUserData.name);
+  expect(retrievedUser.email).toBe(updatedUserData.email);
+  expect(retrievedUser.gender).toBe(updatedUserData.gender);
+  expect(retrievedUser.status).toBe(updatedUserData.status);
 });
 
-test('API-USERS-012 - should delete authenticated user', async ({ request }, testInfo) => {
-  
+scenario('API-USERS-012', 'should delete authenticated user', async api => {
   const userData = {
     name: 'DELETE API User',
-    email: `delete-${Date.now()}@example.com`,
+    email: api.email('delete'),
     gender: 'female',
     status: 'active',
   };
 
-  const createResponse = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const createResponse = await api.create(userData);
 
-  expect(createResponse.status()).toBe(201);
+  api.assertCreateStatus(createResponse);
 
   const createdUser = await createResponse.json();
   expect(createdUser).toHaveProperty('id');
@@ -238,52 +149,22 @@ test('API-USERS-012 - should delete authenticated user', async ({ request }, tes
 
   const userId = createdUser.id;
 
-  let deleted = false;
-  let primaryFailure: unknown;
+  const deleteResponse = await api.deleteOwned(userId);
 
-  try {
-    const deleteResponse = await request.delete(`users/${userId}`, {
-      headers: getAuthHeaders(),
-    });
+  expect(deleteResponse.status()).toBe(204);
 
-    expect(deleteResponse.status()).toBe(204);
+  await assertEmptyDeleteBody(deleteResponse);
 
-    const deleteBody = await deleteResponse.body();
-    expect(deleteBody.length).toBe(0);
+  const getResponse = await api.get(`users/${userId}`);
 
-    deleted = true;
+  expect(getResponse.status()).toBe(404);
 
-    const getResponse = await request.get(`users/${userId}`, {
-      headers: getAuthHeaders(),
-    });
+  const contentType = getResponse.headers()['content-type'];
+  expect(contentType).toContain('application/json');
 
-    expect(getResponse.status()).toBe(404);
+  const body = await getResponse.json();
 
-    const contentType = getResponse.headers()['content-type'];
-    expect(contentType).toContain('application/json');
-
-    const body = await getResponse.json();
-
-    expect(body).toHaveProperty('message');
-    expect(body.message).toBe('Resource not found');
-  } catch (error) {
-    primaryFailure = error;
-    throw error;
-  } finally {
-    if (!deleted) {
-      const cleanupError = await cleanupUser(request, userId);
-
-      if (cleanupError) {
-        if (primaryFailure) {
-          await testInfo.attach('cleanup-failure', {
-            body: cleanupError.message,
-            contentType: 'text/plain',
-          });
-        } else {
-          throw cleanupError;
-        }
-      }
-    }
-  }
+  expect(body).toHaveProperty('message');
+  expect(body.message).toBe('Resource not found');
 });
 

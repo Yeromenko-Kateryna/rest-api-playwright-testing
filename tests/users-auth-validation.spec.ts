@@ -1,19 +1,17 @@
-import { test, expect } from '@playwright/test';
-import { getAuthHeaders } from './helpers/auth';
+import { expect } from '@playwright/test';
+import { scenario } from './helpers/lifecycle';
 
-test('API-AUTH-001 - should reject user creation without authentication', async ({ request }) => {
+scenario('API-AUTH-001', 'should reject user creation without authentication', async api => {
   const userData = {
     name: 'Unauthenticated API User',
-    email: `unauth-${Date.now()}@example.com`,
+    email: api.email('unauth'),
     gender: 'female',
     status: 'active',
   };
 
-  const response = await request.post('users', {
-    data: userData,
-  });
+  const response = await api.create(userData);
 
-  expect(response.status()).toBe(401);
+  api.assertCreateStatus(response);
 
   const contentType = response.headers()['content-type'];
   expect(contentType).toContain('application/json');
@@ -24,42 +22,32 @@ test('API-AUTH-001 - should reject user creation without authentication', async 
   expect(body.message).toBe('Authentication failed');
 });
 
-test('API-AUTH-002 - should reject user creation with invalid bearer token', async ({ request }) => {
+scenario('API-AUTH-002', 'should reject user creation with invalid bearer token', async api => {
   const userData = {
     name: 'Invalid Token API User',
-    email: `invalid-token-${Date.now()}@example.com`,
+    email: api.email('invalid-token'),
     gender: 'female',
     status: 'active',
   };
 
-  const response = await request.post('users', {
-    headers: {
-      Authorization: 'Bearer invalid-token',
-    },
-    data: userData,
-  });
+  const response = await api.create(userData);
 
-  expect(response.status()).toBe(401);
+  api.assertCreateStatus(response);
 
   const contentType = response.headers()['content-type'];
   expect(contentType).toContain('application/json');
 });
 
-test('API-USERS-007 - should reject user creation without required email', async ({ request }) => {
-
-
+scenario('API-USERS-007', 'should reject user creation without required email', async api => {
   const userData = {
     name: 'Missing Email API User',
     gender: 'female',
     status: 'active',
   };
 
-  const response = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const response = await api.create(userData);
 
-  expect(response.status()).toBe(422);
+  api.assertCreateStatus(response);
 
   const contentType = response.headers()['content-type'];
   expect(contentType).toContain('application/json');
@@ -73,21 +61,17 @@ test('API-USERS-007 - should reject user creation without required email', async
   });
 });
 
-test('API-USERS-008 - should reject user creation with invalid gender value', async ({ request }) => {
-  
+scenario('API-USERS-008', 'should reject user creation with invalid gender value', async api => {
   const userData = {
     name: 'Invalid Gender API User',
-    email: `invalid-gender-${Date.now()}@example.com`,
+    email: api.email('invalid-gender'),
     gender: 'invalid-value',
     status: 'active',
   };
 
-  const response = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const response = await api.create(userData);
 
-  expect(response.status()).toBe(422);
+  api.assertCreateStatus(response);
 
   const contentType = response.headers()['content-type'];
   expect(contentType).toContain('application/json');

@@ -8,7 +8,8 @@
   },
   "scripts": {
     "test": "playwright test",
-    "test:api": "playwright test tests"
+    "test:api": "playwright test --config playwright.config.ts",
+    "test:synthetic": "playwright test --config verification/playwright.synthetic.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",

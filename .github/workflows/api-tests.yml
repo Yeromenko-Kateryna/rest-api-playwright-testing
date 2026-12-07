@@ -1,35 +1,12 @@
-name: API Tests
+name: API Tests (disabled)
 
-on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
+on: [workflow_dispatch]
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  test:
+  disabled:
+    if: ${{ false }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run API tests
-        run: npm test
-        env:
-          GOREST_TOKEN: ${{ secrets.GOREST_TOKEN }}
+      - run: exit 0

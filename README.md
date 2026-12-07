@@ -1,77 +1,17 @@
 # GoREST Playwright API Testing Portfolio
 
-[GoREST](https://gorest.co.in/) is a public REST API used in this project as the application under test.
-
-This repository contains REST API testing and automation for the GoREST Users API using Playwright and TypeScript.
-
-The project demonstrates practical QA and Test Automation skills: API exploration, manual test design, positive and negative testing, authentication and validation testing, CRUD workflows, dynamic test-data handling, environment-based secret management, maintainable test structure, and continuous integration with GitHub Actions.
-
----
+This repository contains 15 Playwright and TypeScript scenarios based on manually explored GoREST Users API behavior. The current local implementation restricts execution to an explicitly selected in-process synthetic transport. The manual case definitions remain the GoREST reference.
 
 ## Tech Stack
 
-- Playwright
-- TypeScript
+- Playwright and TypeScript
 - Node.js
-- REST API
-- dotenv
-- Git / GitHub
-- GitHub Actions
-- Manual API testing
-- Exploratory testing
-
----
-
-## Test Automation Architecture
-
-The project uses a responsibility-based test structure.
-
-```text
-tests/
-├── users-read.spec.ts
-├── users-auth-validation.spec.ts
-├── users-write.spec.ts
-├── users-lifecycle.spec.ts
-└── helpers/
-    ├── auth.ts
-    ├── cleanup.ts
-    └── redacted-reporter.ts
-```
-
-Each specification covers one API testing responsibility:
-
-- read operations and filtering;
-- authentication and validation;
-- authenticated write operations;
-- complete CRUD lifecycle.
-
-Repeated authentication and cleanup logic is kept in small shared helpers. The configured reporter redacts bearer tokens from failed-request output.
-
-This keeps the tests readable and maintainable without introducing unnecessary service layers or framework abstractions for a portfolio-sized API project.
-
----
-
-## Features
-
-- Covers GET, POST, PATCH, PUT, and DELETE operations
-- Validates positive and negative API scenarios
-- Tests authenticated and unauthenticated requests
-- Verifies required-field and invalid-value validation
-- Covers pagination and filtering
-- Uses dynamically obtained resource IDs instead of hardcoded public records
-- Creates unique test data for write scenarios
-- Cleans up resources created during automated execution
-- Keeps tests independent from execution order
-- Loads the GoREST bearer token from environment configuration
-- Prevents secrets from being stored in source control
-- Runs automated checks through GitHub Actions
-- Documents exploration, manual test cases, execution results, and automation scope
-
----
+- Git and GitHub Actions
+- Manual API exploration and test traceability
 
 ## Test Coverage
 
-The automated regression suite covers the GoREST `/users` resource.
+The authored scenarios describe the GoREST `/users` resource. The current execution path uses an in-process fake.
 
 ### Read Operations
 
@@ -122,136 +62,29 @@ The automated regression suite covers the GoREST `/users` resource.
 
 ---
 
-## Public API Strategy
+## Execution and safety
 
-GoREST is a shared public API whose user dataset can change independently of this test suite.
+| Selection | Original scenarios |
+|---|---:|
+| Public GET | 5 |
+| Negative-auth POST | 2 |
+| Token-required | 8 |
 
-The project accounts for these constraints by:
+API-USERS-003 belongs to the token-required group because it creates and deletes a user before checking for HTTP 404. The two negative-auth POSTs can also create a resource if the expected rejection fails. The suite handles unexpected success for both of those scenarios and both validation POSTs.
 
-- avoiding hardcoded IDs for existing public users;
-- retrieving current user IDs dynamically where required;
-- creating unique test data for authenticated write scenarios;
-- validating stable response properties instead of volatile public values;
-- cleaning up resources created by automated tests;
-- keeping tests independent from execution order;
-- using authenticated retrieval where required for created resources;
-- excluding behavior that could not be confirmed as deterministic during exploration.
+Default Playwright and npm test entrypoints refuse execution. The dedicated synthetic Playwright configuration requires exactly `R02_MODE=synthetic`, the configured redacted reporter, and the fixture-only transport. Its projects select `public`, `negative-auth`, `token-required` and separate `verification` cases. The candidate has no live endpoint or credential loader. Any test execution, including selection checks and diagnostics verification, requires separate approval and environment admission.
 
-One pagination behavior observed above the documented limit was intentionally excluded from automation because repeated manual requests produced inconsistent results.
+The lifecycle records each creation attempt before dispatch. Cleanup requires a resource ID backed by the fake target's ownership record for the same account, execution and operation. An unresolved outcome blocks further ordinary mutations in that synthetic account. DELETE confirmation is registered before later assertions, and cleanup attempts are bounded to one. The fake ownership model does not establish GoREST ownership or a cross-process live execution policy. Termination can still prevent cleanup.
 
-Details are documented in [Automation Scope](docs/automation-scope.md) and [Exploration Log](docs/exploration-log.md).
+The redacted reporter emits structured categories and suppresses raw worker output. The intended synthetic route disables traces, video, and screenshots. Diagnostic output and runner behavior remain subject to controlled verification, including stdout, stderr, and any produced files.
 
----
+The Actions workflow source allows only a manual dispatch with an always-disabled job and empty permissions. It contains no checkout, project execution, or secret injection. Effective remote Actions behavior remains unverified.
 
-## Authentication and Secret Management
+## Evidence and verification status
 
-Authenticated GoREST operations require a bearer token.
+The retained historical CI record at `e7f1a692c73da00eb89d7d4f1022bd8bb830ed88` reported 15 passed, 0 failed and 0 skipped on 2026-08-27. Retry evidence is unavailable. This is a result for the historical revision. [Run 33067458249, job 98500988549](https://github.com/Yeromenko-Kateryna/rest-api-playwright-testing/actions/runs/33067458249/job/98500988549)
 
-The project loads the token from the environment:
-
-```text
-GOREST_TOKEN
-```
-
-Local configuration is stored in:
-
-```text
-.env
-```
-
-A safe template is provided in:
-
-```text
-.env.example
-```
-
-The real `.env` file is excluded from Git through `.gitignore`.
-
-Authenticated requests use the shared helper:
-
-```text
-tests/helpers/auth.ts
-```
-
-The helper validates that the required token exists and builds the authorization header for authenticated API requests.
-
-Negative authentication tests remain explicit so invalid-token behavior is visible directly in the test scenario.
-
----
-
-## Automated Execution Scope
-
-The repository contains 15 discoverable Playwright API scenarios. Test results depend on the availability of the public GoREST environment and a configured `GOREST_TOKEN` for authenticated scenarios.
-
-The suite covers:
-
-- 15 automated API scenarios
-- GET, POST, PATCH, PUT, and DELETE coverage
-- authentication and validation scenarios
-- pagination and filtering
-- complete authenticated CRUD lifecycle
-- local Playwright execution through `npm test`
-- GitHub Actions execution through the configured workflow
-
----
-
-## Run Tests Locally
-
-Install dependencies:
-
-```bash
-npm ci
-```
-
-Create a local `.env` file from `.env.example`:
-
-```env
-GOREST_TOKEN=your_token_here
-```
-
-Run the complete test suite:
-
-```bash
-npm test
-```
-
-Run the API test directory explicitly:
-
-```bash
-npm run test:api
-```
-
-The bearer token used for authenticated requests must never be committed to the repository.
-
----
-
-## Continuous Integration
-
-GitHub Actions runs the API regression suite on every push and pull request targeting `main`.
-
-The workflow performs:
-
-1. Repository checkout
-2. Node.js setup
-3. Dependency installation with `npm ci`
-4. API test execution with `npm test`
-5. Secure injection of the GoREST bearer token through GitHub repository secrets
-
-The CI workflow is available in:
-
-```text
-.github/workflows/api-tests.yml
-```
-
-The required repository secret is:
-
-```text
-GOREST_TOKEN
-```
-
-The workflow is configured to run the suite with the `GOREST_TOKEN` repository secret.
-
----
+The remediation has static source evidence only. Runtime and historical D/L/P groups remain NOT_RUN. The new verification spec covers synthetic lifecycle and routing cases. An admitted runner must record actual selection and outcomes, capture both output streams and all produced files, and check the synthetic diagnostic sentinel and Bearer representation. The RV-03 reporter checks capture written diagnostics. The admitted runner probe should also show an expected failure, a cleanup category, and worker-output suppression with the sentinel absent from both streams and generated files. Default entrypoints and reporter overrides also require controlled refusal checks. Safety findings remain open pending independent review and accepted evidence.
 
 ## QA Documentation
 
@@ -274,67 +107,6 @@ Manual execution results linked to exploration evidence.
 ### [Automation Scope](docs/automation-scope.md)
 
 Implemented automation coverage, automation principles, and intentionally excluded unstable behavior.
-
----
-
-## Quality Practices Demonstrated
-
-- API exploration before automation
-- Manual and automated test traceability
-- Positive and negative API testing
-- HTTP status-code validation
-- Response body and header validation
-- Authentication testing
-- Input validation testing
-- Pagination and filtering coverage
-- CRUD testing
-- Dynamic test-data handling
-- Unique data generation for write scenarios
-- Cleanup of created resources
-- Environment-based secret management
-- Independent test execution
-- Small reusable helper abstraction without over-engineering
-- Responsibility-based test organization
-- Git and structured commit history
-- GitHub Actions CI
-
----
-
-## What I Learned
-
-- How to explore a REST API before deciding what should be automated
-- How to convert manually confirmed API behavior into deterministic Playwright assertions
-- How to test authenticated and unauthenticated REST operations
-- How to validate API errors and field-level validation responses
-- How to create and clean up dynamic resources during automated execution
-- How to avoid dependencies on volatile shared public API data
-- How to organize API tests by responsibility instead of keeping a large monolithic specification
-- How to extract repeated authentication logic without over-engineering the test framework
-- How to manage API secrets locally and in GitHub Actions
-- How to connect test planning, exploratory evidence, manual test cases, automation, and CI in one QA workflow
-
----
-
-## Project Status
-
-Completed portfolio project.
-
-The current implementation includes:
-
-- 15 documented manual API test cases
-- 15 automated Playwright scenarios
-- GET, POST, PATCH, PUT, and DELETE coverage
-- positive and negative scenarios
-- authentication and validation testing
-- pagination and filtering
-- complete authenticated CRUD lifecycle
-- dynamic test-data creation and cleanup
-- environment-based bearer-token handling
-- GitHub Actions CI
-- final test plan
-- exploration log
-- manual test execution results
-- automation scope documentation
 
 ---
 

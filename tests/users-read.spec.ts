@@ -1,9 +1,8 @@
-import { test, expect } from '@playwright/test';
-import { getAuthHeaders } from './helpers/auth';
-import { cleanupUser } from './helpers/cleanup';
+import { expect } from '@playwright/test';
+import { scenario } from './helpers/lifecycle';
 
-test('API-USERS-001 - should retrieve users collection', async ({ request }) => {
-  const response = await request.get('users');
+scenario('API-USERS-001', 'should retrieve users collection', async api => {
+  const response = await api.get('users');
 
   expect(response.status()).toBe(200);
 
@@ -31,8 +30,8 @@ test('API-USERS-001 - should retrieve users collection', async ({ request }) => 
   expect(headers).toHaveProperty('x-pagination-pages');
 });
 
-test('API-USERS-002 - should retrieve existing user by ID', async ({ request }) => {
-  const usersResponse = await request.get('users');
+scenario('API-USERS-002', 'should retrieve existing user by ID', async api => {
+  const usersResponse = await api.get('users');
 
   expect(usersResponse.status()).toBe(200);
 
@@ -43,7 +42,7 @@ test('API-USERS-002 - should retrieve existing user by ID', async ({ request }) 
 
   const existingUserId = users[0].id;
 
-  const response = await request.get(`users/${existingUserId}`);
+  const response = await api.get(`users/${existingUserId}`);
 
   expect(response.status()).toBe(200);
 
@@ -61,21 +60,17 @@ test('API-USERS-002 - should retrieve existing user by ID', async ({ request }) 
   expect(user.id).toBe(existingUserId);
 });
 
-test('API-USERS-003 - should return 404 for nonexistent user', async ({ request }, testInfo) => {
-  
+scenario('API-USERS-003', 'should return 404 for nonexistent user', async api => {
   const userData = {
     name: 'Nonexistent User Verification',
-    email: `nonexistent-${Date.now()}@example.com`,
+    email: api.email('nonexistent'),
     gender: 'female',
     status: 'active',
   };
 
-  const createResponse = await request.post('users', {
-    headers: getAuthHeaders(),
-    data: userData,
-  });
+  const createResponse = await api.create(userData);
 
-  expect(createResponse.status()).toBe(201);
+  api.assertCreateStatus(createResponse);
 
   const createdUser = await createResponse.json();
   expect(createdUser).toHaveProperty('id');
@@ -83,53 +78,25 @@ test('API-USERS-003 - should return 404 for nonexistent user', async ({ request 
 
   const nonexistentUserId = createdUser.id;
 
-  let deleted = false;
-  let primaryFailure: unknown;
+  const deleteResponse = await api.deleteOwned(nonexistentUserId);
 
-  try {
-    const deleteResponse = await request.delete(`users/${nonexistentUserId}`, {
-      headers: getAuthHeaders(),
-    });
+  expect(deleteResponse.status()).toBe(204);
 
-    expect(deleteResponse.status()).toBe(204);
-    deleted = true;
+  const response = await api.get(`users/${nonexistentUserId}`);
 
-    const response = await request.get(`users/${nonexistentUserId}`, {
-      headers: getAuthHeaders(),
-    });
+  expect(response.status()).toBe(404);
 
-    expect(response.status()).toBe(404);
+  const contentType = response.headers()['content-type'];
+  expect(contentType).toContain('application/json');
 
-    const contentType = response.headers()['content-type'];
-    expect(contentType).toContain('application/json');
+  const body = await response.json();
 
-    const body = await response.json();
-
-    expect(body).toHaveProperty('message');
-    expect(body.message).toBe('Resource not found');
-  } catch (error) {
-    primaryFailure = error;
-    throw error;
-  } finally {
-    if (!deleted) {
-      const cleanupError = await cleanupUser(request, nonexistentUserId);
-
-      if (cleanupError) {
-        if (primaryFailure) {
-          await testInfo.attach('cleanup-failure', {
-            body: cleanupError.message,
-            contentType: 'text/plain',
-          });
-        } else {
-          throw cleanupError;
-        }
-      }
-    }
-  }
+  expect(body).toHaveProperty('message');
+  expect(body.message).toBe('Resource not found');
 });
 
-test('API-USERS-004 - should retrieve users with pagination parameters', async ({ request }) => {
-  const response = await request.get('users?page=2&per_page=3');
+scenario('API-USERS-004', 'should retrieve users with pagination parameters', async api => {
+  const response = await api.get('users?page=2&per_page=3');
 
   expect(response.status()).toBe(200);
 
@@ -149,8 +116,8 @@ test('API-USERS-004 - should retrieve users with pagination parameters', async (
   expect(headers).toHaveProperty('x-pagination-pages');
 });
 
-test('API-USERS-005 - should filter users by active status', async ({ request }) => {
-  const response = await request.get('users?status=active&per_page=5');
+scenario('API-USERS-005', 'should filter users by active status', async api => {
+  const response = await api.get('users?status=active&per_page=5');
 
   expect(response.status()).toBe(200);
 
@@ -170,8 +137,8 @@ test('API-USERS-005 - should filter users by active status', async ({ request })
   expect(headers['x-pagination-limit']).toBe('5');
 });
 
-test('API-USERS-006 - should filter users by female gender', async ({ request }) => {
-  const response = await request.get('users?gender=female&per_page=5');
+scenario('API-USERS-006', 'should filter users by female gender', async api => {
+  const response = await api.get('users?gender=female&per_page=5');
 
   expect(response.status()).toBe(200);
 

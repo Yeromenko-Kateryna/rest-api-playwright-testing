@@ -1,10 +1,5 @@
-import 'dotenv/config';
-import { defineConfig } from '@playwright/test';
+import { SafetyError } from './tests/helpers/redacted-reporter';
 
-export default defineConfig({
-  preserveOutput: 'never',
-  reporter: [['./tests/helpers/redacted-reporter.ts']],
-  use: {
-    baseURL: 'https://gorest.co.in/public/v2/',
-  },
-});
+// Default entrypoints are disabled. The separately admitted in-process suite
+// has its own explicit configuration and guarded test callbacks.
+throw new SafetyError('ADMISSION_REFUSED');

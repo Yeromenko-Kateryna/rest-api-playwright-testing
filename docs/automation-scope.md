@@ -4,6 +4,16 @@
 
 Define which manually validated GoREST API scenarios should be automated with Playwright and which should remain manual or exploratory.
 
+## Execution Groups
+
+| Group | Original scenario IDs |
+|---|---|
+| Public GET | API-USERS-001, 002, 004, 005, 006 |
+| Negative-auth POST | API-AUTH-001, 002 |
+| Token-required | API-USERS-003, 007, 008, 009, 010, 011, 012 and API-CRUD-001 |
+
+The group names describe the GoREST scenarios. The local synthetic route models the authentication cases with in-process identities. API-USERS-003 is token-required because its setup creates and deletes a user. The separate verification project exercises the safety controls and is outside the 15-scenario inventory.
+
 ## Automated Scenarios
 
 ### High Priority Coverage
@@ -39,10 +49,10 @@ See `EXP-USERS-007` in `docs/exploration-log.md`.
 
 - automated assertions must be based on confirmed manual evidence;
 - dynamic public user IDs must not be hardcoded;
-- write tests must create their own unique test data;
-- authenticated write tests must use the bearer token from environment configuration;
-- secrets must not be stored in source control;
-- created test resources must be cleaned up;
+- synthetic writes use per-execution identifiers and operation-bound ownership;
+- authenticated scenarios use a synthetic identity without loading credentials;
+- cleanup gets one attempt for a proven owned resource and records unresolved outcomes;
+- unresolved outcomes block later mutations in the same synthetic account;
 - tests should not depend on execution order;
 - stable response properties should be asserted instead of volatile public data;
 - automation should remain readable and maintainable.
